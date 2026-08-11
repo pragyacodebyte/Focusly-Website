@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Focusly — Focus better. Live better.</title>
+<meta name="description" content="Focusly is a simple, beautiful focus timer for distraction-free study and deep work sessions.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%236c63ff'/%3E%3Cstop offset='1' stop-color='%2363d9ff'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='100' height='100' rx='24' fill='url(%23g)'/%3E%3Ccircle cx='50' cy='54' r='24' fill='none' stroke='white' stroke-width='5'/%3E%3Cline x1='50' y1='54' x2='50' y2='38' stroke='white' stroke-width='5' stroke-linecap='round'/%3E%3Ccircle cx='50' cy='54' r='3' fill='white'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+
+/* =====================================================
+   TOKENS
+====================================================== */
+:root{
+  --void:#0a0d18;
+  --void-2:#12172a;
+  --ink:#172033;
+  --muted:#68738a;
+  --violet:#6c63ff;
+  --violet-deep:#5148e8;
+  --cyan:#63d9ff;
+  --amber:#ffb648;
+  --glass-brd:rgba(255,255,255,0.14);
+}
+
+*{box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+body{
+  margin:0;
+  background:var(--void);
+  color:var(--ink);
+  font-family:'Inter',sans-serif;
+  -webkit-font-smoothing:antialiased;
+  overflow-x:hidden;
+}
+h1{
+  font-family:'Fraunces',serif;
+  font-weight:500;
+  line-height:1.05;
+  margin:0;
+  letter-spacing:-0.01em;
+}
+p{margin:0;}
+a{color:inherit;text-decoration:none;}
+button{font-family:inherit;cursor:pointer;border:none;background:none;}
+.mono{font-family:'JetBrains Mono',monospace;}
+::selection{background:var(--violet);color:#fff;}
+:focus-visible{outline:2px solid var(--cyan);outline-offset:3px;border-radius:4px;}
+
+/* =====================================================
+   STAGE (full-viewport composition)
+====================================================== */
+.stage{
+  position:relative;
+  min-height:100vh;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  text-align:center;
+  padding:64px 24px 56px;
+  overflow:hidden;
+  isolation:isolate;
+}
+.stage-bg{position:absolute;inset:0;z-index:-2;}
+.orb{position:absolute;border-radius:50%;filter:blur(70px);opacity:0.55;}
+.orb-a{width:460px;height:460px;background:var(--violet);top:-160px;left:-140px;animation:float-a 22s ease-in-out infinite;}
+.orb-b{width:380px;height:380px;background:var(--cyan);bottom:-160px;right:-100px;opacity:0.35;animation:float-b 26s ease-in-out infinite;}
+.orb-c{width:280px;height:280px;background:var(--amber);top:35%;right:8%;opacity:0.14;animation:float-a 18s ease-in-out infinite reverse;}
+@keyframes float-a{0%,100%{transform:translate(0,0);}50%{transform:translate(40px,30px);}}
+@keyframes float-b{0%,100%{transform:translate(0,0);}50%{transform:translate(-30px,-40px);}}
+.stars{position:absolute;inset:0;z-index:-1;}
+.star{position:absolute;background:#fff;border-radius:50%;animation:twinkle 3.5s ease-in-out infinite;}
+@keyframes twinkle{0%,100%{opacity:0.15;}50%{opacity:0.9;}}
+
+/* brand mark, small, sits above the timer */
+.brand-mark{display:flex;align-items:center;gap:10px;margin-bottom:40px;}
+.brand-badge{
+  width:32px;height:32px;border-radius:9px;
+  background:linear-gradient(135deg,var(--violet),var(--cyan));
+  display:flex;align-items:center;justify-content:center;flex-shrink:0;
+  box-shadow:0 6px 18px rgba(108,99,255,0.4);
+}
+.brand-badge svg{width:18px;height:18px;}
+.brand-word{font-family:'Fraunces',serif;font-weight:600;font-size:18px;color:rgba(255,255,255,0.9);letter-spacing:-0.01em;}
+
+/* =====================================================
+   TIMER CARD (the whole point of the page)
+====================================================== */
+.timer-card{
+  position:relative;
+  width:min(360px,86vw);
+  background:rgba(255,255,255,0.055);
+  border:1px solid var(--glass-brd);
+  border-radius:28px;
+  padding:34px 28px 28px;
+  backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+  box-shadow:0 30px 90px rgba(0,0,0,0.45);
+}
+.status-row{display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:26px;}
+.status-row .dot{width:7px;height:7px;border-radius:50%;background:var(--cyan);box-shadow:0 0 10px var(--cyan);}
+.status-row span{font-size:11.5px;letter-spacing:0.12em;text-transform:uppercase;color:rgba(255,255,255,0.45);font-weight:600;}
+
+.ring-wrap{display:flex;justify-content:center;margin-bottom:26px;}
+.timer-ring{
+  --pct:0;
+  position:relative;width:230px;height:230px;border-radius:50%;
+  background:conic-gradient(var(--cyan) calc(var(--pct)*1%), rgba(255,255,255,0.09) 0);
+  display:flex;align-items:center;justify-content:center;
+  transition:background .3s linear;
+}
+.timer-ring::before{
+  content:"";position:absolute;inset:11px;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%, #1b2140, var(--void-2));
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,0.06);
+}
+.timer-inner{position:relative;text-align:center;z-index:1;}
+.timer-digits{font-family:'JetBrains Mono',monospace;font-size:44px;font-weight:600;color:#fff;letter-spacing:0.01em;}
+.timer-status{font-size:12.5px;color:rgba(255,255,255,0.5);margin-top:8px;}
+
+.presets{display:flex;gap:8px;justify-content:center;margin-bottom:20px;flex-wrap:wrap;}
+.preset-btn{
+  padding:8px 14px;border-radius:10px;font-size:13px;font-weight:600;
+  color:rgba(255,255,255,0.65);border:1px solid rgba(255,255,255,0.12);
+  transition:all .18s ease;
+}
+.preset-btn:hover{border-color:rgba(255,255,255,0.35);color:#fff;}
+.preset-btn.active{
+  background:linear-gradient(135deg,var(--violet),var(--cyan));
+  color:#0a0d18;border-color:transparent;
+}
+.timer-controls{display:flex;gap:10px;}
+.timer-controls button{
+  flex:1;padding:12px 0;border-radius:12px;font-size:14px;font-weight:600;
+  transition:transform .15s ease, box-shadow .15s ease;
+}
+.timer-controls button:active{transform:translateY(1px);}
+.ctrl-start{background:linear-gradient(135deg,var(--violet),var(--violet-deep));color:#fff;box-shadow:0 10px 26px rgba(108,99,255,0.35);}
+.ctrl-reset{background:rgba(255,255,255,0.07);color:rgba(255,255,255,0.75);border:1px solid rgba(255,255,255,0.1);}
+
+/* =====================================================
+   COPY (moved below the timer)
+====================================================== */
+.copy{max-width:480px;margin-top:44px;}
+.eyebrow{
+  font-family:'JetBrains Mono',monospace;
+  font-size:12px;font-weight:600;letter-spacing:0.16em;text-transform:uppercase;
+  color:var(--cyan);
+}
+.copy h1{
+  font-size:clamp(30px,4.4vw,44px);
+  color:#fff;
+  margin:16px 0 16px;
+}
+.copy h1 em{
+  font-style:normal;
+  background:linear-gradient(135deg,var(--cyan),var(--violet) 70%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+.copy p.lede{
+  font-size:16px;line-height:1.65;color:rgba(255,255,255,0.62);
+}
+
+footer{padding:28px 24px 34px;text-align:center;}
+footer span{font-size:12px;color:rgba(255,255,255,0.32);}
+
+@media(max-width:480px){
+  .timer-digits{font-size:38px;}
+  .timer-ring{width:200px;height:200px;}
+}
+</style>
+</head>
+<body>
+
+<div class="stage" id="top">
+  <div class="stage-bg">
+    <div class="orb orb-a"></div>
+    <div class="orb orb-b"></div>
+    <div class="orb orb-c"></div>
+  </div>
+  <div class="stars" id="stars"></div>
+
+  <div class="brand-mark">
+    <span class="brand-badge">
+      <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="13" r="7" stroke="white" stroke-width="1.8"/><path d="M12 13V8.5" stroke="white" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="13" r="1" fill="white"/></svg>
+    </span>
+    <span class="brand-word">Focusly</span>
+  </div>
+
+  <div class="timer-card">
+    <div class="status-row">
+      <span class="dot"></span>
+      <span id="statusLabel">Focus session</span>
+    </div>
+    <div class="ring-wrap">
+      <div class="timer-ring" id="timerRing">
+        <div class="timer-inner">
+          <div class="timer-digits mono" id="timerDigits">25:00</div>
+          <div class="timer-status" id="timerStatusText">Ready to focus</div>
+        </div>
+      </div>
+    </div>
+    <div class="presets" id="presets">
+      <button class="preset-btn" data-min="5">5m</button>
+      <button class="preset-btn" data-min="15">15m</button>
+      <button class="preset-btn active" data-min="25">25m</button>
+      <button class="preset-btn" data-min="45">45m</button>
+      <button class="preset-btn" data-min="60">60m</button>
+    </div>
+    <div class="timer-controls">
+      <button class="ctrl-start" id="startBtn">▶ Start</button>
+      <button class="ctrl-reset" id="resetBtn">↻ Reset</button>
+    </div>
+  </div>
+
+  <div class="copy">
+    <span class="eyebrow">Your focus space</span>
+    <h1>Focus on what matters. <em>One session at a time.</em></h1>
+    <p class="lede">A simple, beautiful focus timer built for distraction-free study and deep work.</p>
+  </div>
+</div>
+
+<footer>
+  <span>© 2026 Focusly</span>
+</footer>
+
+<script>
+// stars
+const starsEl = document.getElementById('stars');
+const starCount = window.innerWidth < 640 ? 40 : 80;
+for (let i = 0; i < starCount; i++) {
+  const s = document.createElement('div');
+  s.className = 'star';
+  const size = Math.random() * 2 + 1;
+  s.style.width = size + 'px';
+  s.style.height = size + 'px';
+  s.style.left = Math.random() * 100 + '%';
+  s.style.top = Math.random() * 100 + '%';
+  s.style.animationDelay = (Math.random() * 3.5) + 's';
+  starsEl.appendChild(s);
+}
+
+// timer
+let totalSeconds = 25 * 60;
+let remaining = totalSeconds;
+let running = false;
+let intervalId = null;
+
+const ring = document.getElementById('timerRing');
+const digits = document.getElementById('timerDigits');
+const statusText = document.getElementById('timerStatusText');
+const statusLabel = document.getElementById('statusLabel');
+const startBtn = document.getElementById('startBtn');
+const resetBtn = document.getElementById('resetBtn');
+const presetBtns = document.querySelectorAll('#presets .preset-btn');
+
+function render() {
+  const m = Math.floor(remaining / 60).toString().padStart(2, '0');
+  const s = Math.floor(remaining % 60).toString().padStart(2, '0');
+  digits.textContent = `${m}:${s}`;
+  const pct = ((totalSeconds - remaining) / totalSeconds) * 100;
+  ring.style.setProperty('--pct', pct.toFixed(2));
+}
+
+function tick() {
+  if (remaining <= 0) {
+    running = false;
+    clearInterval(intervalId);
+    statusText.textContent = 'Session complete 🎉';
+    statusLabel.textContent = 'Complete';
+    startBtn.textContent = '▶ Start';
+    return;
+  }
+  remaining -= 1;
+  render();
+}
+
+startBtn.addEventListener('click', () => {
+  if (running) {
+    running = false;
+    clearInterval(intervalId);
+    statusText.textContent = 'Paused';
+    statusLabel.textContent = 'Paused';
+    startBtn.textContent = '▶ Resume';
+  } else {
+    running = true;
+    statusText.textContent = 'Focusing…';
+    statusLabel.textContent = 'Focus session';
+    startBtn.textContent = '⏸ Pause';
+    intervalId = setInterval(tick, 1000);
+  }
+});
+
+resetBtn.addEventListener('click', () => {
+  running = false;
+  clearInterval(intervalId);
+  remaining = totalSeconds;
+  statusText.textContent = 'Ready to focus';
+  statusLabel.textContent = 'Focus session';
+  startBtn.textContent = '▶ Start';
+  render();
+});
+
+presetBtns.forEach(btn => {
+  btn.addEventListener('click', () => {
+    presetBtns.forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    totalSeconds = parseInt(btn.dataset.min, 10) * 60;
+    remaining = totalSeconds;
+    running = false;
+    clearInterval(intervalId);
+    statusText.textContent = 'Ready to focus';
+    statusLabel.textContent = 'Focus session';
+    startBtn.textContent = '▶ Start';
+    render();
+  });
+});
+
+render();
+</script>
+</body>
+</html>
